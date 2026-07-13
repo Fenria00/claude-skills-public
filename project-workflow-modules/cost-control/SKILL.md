@@ -40,3 +40,5 @@ description: 以「每日 token 用量上限」為基準控管每個專案的 AI
 
 ## 輸出
 每日結束產出一行摘要：`[專案名] 今日用量 X tokens（上限 Y，佔 Z%），主要花費在：...`
+
+<!-- mobile app test commit: 2026-07-13 -->
