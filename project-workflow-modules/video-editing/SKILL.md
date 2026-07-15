@@ -53,6 +53,39 @@ ffmpeg -i input.mp4 -vf "subtitles=subs.srt:force_style='FontName=Noto Sans TC,F
 ffmpeg -i input.mp4 -c:v libx264 -preset slow -crf 18 -c:a aac -b:a 192k -pix_fmt yuv420p out.mp4
 ```
 
+## 精華片段偵測（Highlight Detection）
+**禁止只用音量判斷**——音量大可能只是 BGM 高潮或環境噪音，跟「吸引觀眾」關聯很弱。改用**四訊號綜合評分**，每個候選片段打 0-100 分後排序：
+
+### 訊號 1：語意內容（權重 40%，最重要）
+- 先用 faster-whisper 把整支影片轉成帶時間戳的逐字稿
+- 把逐字稿交給 Claude 評分：找出「笑點、衝突、反轉、金句、情緒高點、關鍵資訊」的時間段
+- 這是最接近「人類覺得好看」的判斷方式，務必作為主訊號
+
+### 訊號 2：場景與畫面變化（權重 25%）
+- [PySceneDetect](https://github.com/Breakthrough/PySceneDetect)（開源標準工具）偵測鏡頭切換密度——短時間內切換頻繁通常是剪過的重點段落或動作場面
+```bash
+pip install scenedetect[opencv]
+scenedetect -i input.mp4 detect-adaptive list-scenes
+```
+
+### 訊號 3：聲音事件（權重 20%）
+- 不看音量絕對值，改偵測**事件**：笑聲、驚呼、掌聲、語速突然加快、多人同時說話
+- 簡單版：音量「相對變化率」（突然拉高比持續大聲有意義）+ 語音密度（每秒字數）
+- 進階版：音訊事件分類模型如 [PANNs](https://github.com/qiuqiangkong/audioset_tagging_cnn)（AudioSet 訓練，可辨識笑聲/掌聲等 527 類聲音）
+
+### 訊號 4：觀眾行為數據（權重 15%，有來源數據時才用）
+- 自己頻道的舊影片：YouTube Studio 的「觀眾續看率」曲線峰值＝實證的吸引點
+- 直播回放：聊天室訊息密度峰值時間點
+
+### 綜合流程
+```
+逐字稿(Whisper) ─→ Claude 語意評分 ─┐
+場景切換密度(PySceneDetect) ────────┤
+聲音事件(相對變化+事件分類) ────────┼→ 加權總分 → 取 Top N 片段
+觀眾數據(若有) ─────────────────────┘         → 每段前後各留 1-2 秒緩衝再剪
+```
+輸出候選清單給使用者確認（時間段 + 各訊號得分 + 該段逐字稿摘要），不要直接剪完才給看。
+
 ## 版權提醒（強制）
 - 所有素材（畫面、BGM、音效、字型）先過 `data-verification` 模組確認可商用
 - 燒字幕用的中文字型建議 Noto Sans TC（OFL 授權，免費商用）

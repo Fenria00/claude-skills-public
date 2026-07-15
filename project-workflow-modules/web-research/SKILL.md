@@ -8,8 +8,25 @@ description: 自動到網路搜尋相關且可信的資料。當使用者需要�
 ## 目的
 自動化搜尋網路資料，並以「可驗證」為前提整理結果。本模組只負責「找」，不負責「判斷真偽」——真偽與版權交給 `data-verification` 模組。
 
+## 時效性規則（強制，違反視為失敗）
+使用者要求「今天/本週/最新/最熱門」時：
+1. **先確認今天日期**（用系統時間或 `user_time_v0`，不要憑記憶假設年份）
+2. **搜尋關鍵字必帶時間詞**：例如 `meme 影片 本週`、`trending memes this week`，禁止用不帶時間的裸關鍵字（會撈到多年前的舊文）
+3. **結果逐筆檢查發布日期**：發布日期超出使用者要求範圍（如要「今天」卻是去年的文章）→ 直接剔除，不得列入
+4. **無日期的結果視為過期**，除非能從內文確認時間
+5. 若過濾後結果不足，回報「符合時間範圍的結果只有 N 筆」，而不是拿舊資料充數
+
+## 熱門程度判斷（不要只信搜尋排名）
+搜尋引擎排名 ≠ 熱門度（SEO 好的舊文章常排很前面）。判斷「現在熱門」請用平台原生訊號：
+- **YouTube**：發燒影片頁（`youtube.com/feed/trending`）、或比較「觀看數 ÷ 發布天數」（日均觀看）而非總觀看數
+- **Google Trends**（`trends.google.com`）：查關鍵字近 7 天/24 小時的搜尋熱度曲線
+- **Reddit**：subreddit 以 `top → past week` 排序（如 r/memes），upvote 數即時反映熱度
+- **Know Your Meme**（knowyourmeme.com/memes/trending）：meme 專門的熱門追蹤站
+- **X/Twitter 趨勢、TikTok Creative Center**：短影音熱點
+- 交叉原則：至少兩個平台同時在燒的題材才算「熱門」，單一平台可能只是同溫層
+
 ## 工作流程
-1. **拆解問題**：把使用者的問題拆成 2-5 個具體搜尋子題。
+1. **拆解問題**：把使用者的問題拆成 2-5 個具體搜尋子題（含時間詞）。
 2. **來源分級搜尋**（優先順序由高到低）：
    - 一級：官方文件、官方部落格、政府/學術網站、原始論文
    - 二級：知名媒體、大型技術社群（Stack Overflow、GitHub 官方 repo）
@@ -31,5 +48,5 @@ description: 自動到網路搜尋相關且可信的資料。當使用者需要�
 ## 交接介面（給其他模組）
 輸出統一 JSON：
 ```json
-{"topic": "...", "findings": [{"claim": "...", "url": "...", "published": "...", "fetched": "...", "tier": 1}], "status": "unverified"}
+{"topic": "...", "time_range_requested": "2026-07-15 當日", "findings": [{"claim": "...", "url": "...", "published": "...", "fetched": "...", "tier": 1, "popularity_evidence": "Reddit r/memes 本週 top 3, 45k upvotes"}], "status": "unverified"}
 ```
